@@ -38,6 +38,6 @@ jobs:
       # error rather than silently passing. It reads the manifests of the
       # merge commit and never executes the pull request's code.
       - name: Review dependencies
-        uses: actions/dependency-review-action@da24556b548a50705dd671f47852072ea4c105d9 # v4.7.1
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
