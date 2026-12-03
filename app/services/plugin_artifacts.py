@@ -371,10 +371,14 @@ def build_artifact_package(
 ) -> Path:
     """Build a deterministic plugin artifact ``.zip`` from ``directory``.
 
-    Members are sorted and written with a fixed timestamp and mode so the same
-    source tree always produces byte-identical archives (safe for the sha256 in
-    a catalog). ``manifest.json`` and ``signature.json`` must be at the root of
+    Members are sorted and written with a fixed timestamp and mode so rebuilding
+    the same source tree is reproducible (safe for the sha256 in a catalog).
+    ``manifest.json`` and ``signature.json`` must be at the root of
     ``directory``.
+
+    The member bytes are stable everywhere; the deflate stream itself comes from
+    the local zlib build, so archives rebuilt on different platforms can differ
+    byte for byte even though they unpack to identical contents.
     """
     root = Path(directory)
     if not root.is_dir():

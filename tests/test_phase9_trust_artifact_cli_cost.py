@@ -189,10 +189,24 @@ class TestArtifactFormat:
         assert len(result["sha256"]) == 64
 
     def test_rebuild_is_byte_deterministic(self, tmp_path):
-        rebuilt = tmp_path / "rebuilt.zip"
-        build_artifact_package(EXAMPLE_DIR, rebuilt)
+        first = tmp_path / "first.zip"
+        second = tmp_path / "second.zip"
+        build_artifact_package(EXAMPLE_DIR, first)
+        build_artifact_package(EXAMPLE_DIR, second)
 
-        assert rebuilt.read_bytes() == EXAMPLE_ZIP.read_bytes()
+        # Same source tree, same machine: the builder must not vary its output.
+        assert first.read_bytes() == second.read_bytes()
+
+    def test_checked_in_example_matches_its_source(self, tmp_path):
+        rebuilt_path = tmp_path / "rebuilt.zip"
+        build_artifact_package(EXAMPLE_DIR, rebuilt_path)
+
+        with zipfile.ZipFile(EXAMPLE_ZIP) as expected, zipfile.ZipFile(rebuilt_path) as actual:
+            # Member bytes are normalized and comparable; the deflate stream itself
+            # depends on the zlib build, so only the contents are compared here.
+            assert sorted(expected.namelist()) == sorted(actual.namelist())
+            for name in expected.namelist():
+                assert expected.read(name) == actual.read(name)
 
     def _zip(self, tmp_path, members: dict[str, bytes], name="bad.zip"):
         path = tmp_path / name
