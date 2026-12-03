@@ -107,7 +107,11 @@ def test_warning_then_hard_refusal_stops_the_model_call(client, make_user, login
     assert body["limits_hit"] == ["tokens"]
     assert refused.headers["Retry-After"]
     assert Message.query.count() == message_count
-    assert UsageRecord.query.count() == ledger_count
+    # A refusal is still audited: one denied row, no tokens spent.
+    assert UsageRecord.query.count() == ledger_count + 1
+    refusal = UsageRecord.query.order_by(UsageRecord.id.desc()).first()
+    assert refusal.status == "denied"
+    assert refusal.total_tokens == 0
 
 
 def test_cost_budget_is_enforced_from_real_model_call_costs(client, make_user, login):
@@ -136,7 +140,9 @@ def test_cost_budget_is_enforced_from_real_model_call_costs(client, make_user, l
     refused = _send(client, conversation.id)
     assert refused.status_code == 429
     assert refused.get_json()["limits_hit"] == ["cost"]
-    assert UsageRecord.query.count() == ledger_count
+    # The refused call is audited as a denied row, not a billable one.
+    assert UsageRecord.query.count() == ledger_count + 1
+    assert UsageRecord.query.order_by(UsageRecord.id.desc()).first().status == "denied"
 
 
 def test_both_quota_types_surface_in_one_refusal(client, make_user, login):

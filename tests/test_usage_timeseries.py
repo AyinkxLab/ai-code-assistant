@@ -164,9 +164,8 @@ class TestTimeseriesApi:
     def test_owner_sees_only_own_buckets(self, client, make_user, login):
         owner = make_user(username="owner", email="owner@example.com")
         make_user(username="other", email="other@example.com")
-        _record(owner, days_ago=0)
+        _record(owner, created_at=datetime.now(UTC))
         login(email="owner@example.com")
-
         response = client.get("/billing/api/usage/timeseries?days=7&bucket=day")
         assert response.status_code == 200
         payload = response.get_json()
@@ -208,7 +207,7 @@ class TestTimeseriesApi:
             )
         )
         db.session.commit()
-        _record(owner, workspace=workspace)
+        _record(owner, workspace=workspace, created_at=datetime.now(UTC))
 
         login(email="owner@example.com")
         response = client.get(f"/billing/api/workspaces/{workspace.id}/usage/timeseries")

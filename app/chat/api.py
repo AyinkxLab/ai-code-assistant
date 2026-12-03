@@ -302,7 +302,6 @@ def send_message(conversation_id: int):
     if conversation.title == "New conversation":
         conversation.title = content.strip()[:60] or "New conversation"
     db.session.commit()
-    realtime.broadcast_message(conversation, user_message, sender=current_user)
     realtime.broadcast_message(conversation, assistant_message)
     if request.accept_mimetypes.best == "text/event-stream":
         response = current_app.response_class(

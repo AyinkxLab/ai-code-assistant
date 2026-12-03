@@ -61,14 +61,21 @@ def _operation_id(method: str, endpoint: str, path: str) -> str:
 def build_document(app) -> dict:
     """Return a deterministic OpenAPI 3.1 document for the app's public API."""
     paths: dict[str, dict] = {}
+    operation_ids: set[str] = set()
     for rule in sorted(app.url_map.iter_rules(), key=lambda item: item.rule):
         if rule.endpoint == "static" or PUBLIC_PATH_MARKER not in rule.rule:
             continue
         path = openapi_path(rule.rule)
         parameters = _parameters(rule.rule)
-        for method in sorted(rule.methods & HTTP_METHODS):
+        # Flask stores methods uppercase; the document keys are lowercase.
+        for method in sorted(m.lower() for m in rule.methods if m.lower() in HTTP_METHODS):
+            operation_id = _operation_id(method, rule.endpoint, path)
+            # "/api/docs" and "/api/docs/" are separate rules with the same id.
+            if operation_id in operation_ids:
+                continue
+            operation_ids.add(operation_id)
             operation = {
-                "operationId": _operation_id(method, rule.endpoint, path),
+                "operationId": operation_id,
                 "tags": [path.strip("/").split("/")[0] or "api"],
                 "parameters": parameters,
                 "responses": {

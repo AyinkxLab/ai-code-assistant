@@ -26,6 +26,18 @@ from app.services.plugin_lockfile import normalize_integrity
 HASH_A = "a" * 64
 HASH_B = "b" * 64
 
+# Mirrors what an install writes into previous_manifest: the artifact the
+# workspace would roll back to.
+PREVIOUS_MANIFEST = {
+    "id": "catalog-plugin",
+    "name": "Catalog Plugin",
+    "version": "0.1.0",
+    "description": "A catalog plugin",
+    "author": "Tester",
+    "entry_point": "plugins.catalog:CatalogPlugin",
+    "capabilities": ["PROJECT_READ"],
+}
+
 
 def _workspace(owner, name="WS"):
     ws = Workspace(user_id=owner.id, name=name)
@@ -71,7 +83,15 @@ def _install(plugin_id, workspace_id, enabled=True):
     return installation
 
 
-def _lock(workspace_id, owner_id, plugin_id="catalog-plugin", version="0.1.0", integrity=HASH_A):
+def _lock(
+    workspace_id,
+    owner_id,
+    plugin_id="catalog-plugin",
+    version="0.1.0",
+    integrity=HASH_A,
+    previous_version=None,
+    previous_manifest=None,
+):
     row = PluginLockEntry(
         workspace_id=workspace_id,
         owner_id=owner_id,
@@ -80,6 +100,8 @@ def _lock(workspace_id, owner_id, plugin_id="catalog-plugin", version="0.1.0", i
         source="https://plugins.example.com/p.zip",
         integrity=integrity,
         dependencies=["dep>=1.0"],
+        previous_version=previous_version,
+        previous_manifest=previous_manifest,
     )
     db.session.add(row)
     db.session.commit()
@@ -178,7 +200,14 @@ class TestRollback:
         ws = _workspace(owner)
         installed = _plugin(version="0.2.0")
         _install(installed.id, ws.id)
-        _lock(ws.id, owner.id, version="0.1.0")
+        # An install retains the version it replaced, which is what rollback restores.
+        _lock(
+            ws.id,
+            owner.id,
+            version="0.2.0",
+            previous_version="0.1.0",
+            previous_manifest=PREVIOUS_MANIFEST,
+        )
 
         response = client.post(self._url(ws.id))
 
@@ -192,7 +221,13 @@ class TestRollback:
         ws = _workspace(owner)
         _plugin(version="0.2.0")
         _install("catalog-plugin", ws.id)
-        _lock(ws.id, owner.id, version="0.1.0")
+        _lock(
+            ws.id,
+            owner.id,
+            version="0.2.0",
+            previous_version="0.1.0",
+            previous_manifest=PREVIOUS_MANIFEST,
+        )
 
         client.post(self._url(ws.id))
 

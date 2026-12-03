@@ -142,7 +142,8 @@ class TestRemoteInstallCli:
 
         result = self._invoke(app, "tap-plugin", "--remote")
 
-        assert result.exit_code == 2
+        # A trust refusal is its own exit code, distinct from a usage error.
+        assert result.exit_code == 3
         assert "Trust policy" in result.output
         assert db.session.get(Plugin, "tap-plugin") is None
 

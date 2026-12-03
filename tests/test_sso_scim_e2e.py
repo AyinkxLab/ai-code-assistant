@@ -55,6 +55,18 @@ def _verified_domain(workspace_id, domain="example.com", enforce=True):
     return row
 
 
+def _forget_login_cache():
+    """Drop Flask-Login's cached user so the next request's cookie decides.
+
+    Test clients share one app context, where Flask-Login caches ``current_user``
+    on ``g``; without this, a second client silently inherits the first client's
+    identity. Production requests each get a fresh app context.
+    """
+    from flask import g
+
+    g.pop("_login_user", None)
+
+
 def _login_as(client, email, password="supersecret123"):
     return client.post(
         "/auth/login",
@@ -193,10 +205,15 @@ class TestProvisioningRoleMappingAndDeprovisioning:
         assert mapped.get_json()["role"] == "contributor"
 
         member_client = app.test_client()
-        assert b"Welcome back" in _login_as(member_client, "member@partner.test").data
+        _forget_login_cache()
+        landed = _login_as(member_client, "member@partner.test")
+        # A successful sign-in redirects into the app instead of re-rendering the form.
+        assert landed.request.path != "/auth/login"
         members_path = f"/workspaces/api/workspaces/{workspace.id}/members"
+        _forget_login_cache()
         assert member_client.get(members_path).status_code == 200
 
+        _forget_login_cache()
         removed = client.delete(f"/workspaces/api/workspaces/{workspace.id}/members/{member.id}")
         assert removed.status_code == 200
         membership = WorkspaceMember.query.filter_by(
@@ -206,13 +223,16 @@ class TestProvisioningRoleMappingAndDeprovisioning:
 
         # The member's existing session survives the workspace removal but no
         # longer authorizes the workspace.
+        _forget_login_cache()
         assert member_client.get(members_path).status_code == 404
 
         # Deprovisioning the account itself revokes that existing session.
         member.is_active = False
         db.session.commit()
+        _forget_login_cache()
         assert member_client.get("/auth/me").status_code == 302
 
+        _forget_login_cache()
         refused = _login_as(member_client, "member@partner.test")
         assert b"account has been disabled" in refused.data
         assert User.query.filter_by(email="member@partner.test").one().is_active is False

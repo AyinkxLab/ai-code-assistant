@@ -605,6 +605,7 @@ def export_csv_chunks(
                 record.project_id if record.project_id is not None else "",
                 record.conversation_id if record.conversation_id is not None else "",
                 normalize_source(record.source) or UNKNOWN_SOURCE,
+                record.cost_center or "",
                 record.provider or "",
                 record.model or "",
                 record.status or "",

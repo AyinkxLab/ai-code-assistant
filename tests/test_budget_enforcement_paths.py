@@ -151,7 +151,9 @@ class TestBlockedPaths:
             )
         )
         assert db.session.get(Conversation, conversation.id).messages == []
-        assert UsageRecord.query.count() == before
+        # Only the audit row for the refusal is written.
+        assert UsageRecord.query.count() == before + 1
+        assert UsageRecord.query.order_by(UsageRecord.id.desc()).first().status == "denied"
 
     def test_tools_generate_is_blocked(self, client, make_user, login):
         user = make_user()
@@ -160,7 +162,9 @@ class TestBlockedPaths:
         before = UsageRecord.query.count()
 
         _assert_blocked(client.post("/tools/generate", json={"description": "a flask app"}))
-        assert UsageRecord.query.count() == before
+        # The refusal itself is audited as a denied row.
+        assert UsageRecord.query.count() == before + 1
+        assert UsageRecord.query.order_by(UsageRecord.id.desc()).first().status == "denied"
 
     def test_tools_code_action_is_blocked(self, client, make_user, login):
         user = make_user()

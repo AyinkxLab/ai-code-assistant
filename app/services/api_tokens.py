@@ -187,6 +187,9 @@ def init_api_tokens(app) -> None:
         secret = _header_secret()
         if secret is None:
             return None
+        if request.path.startswith("/metrics"):
+            # /metrics verifies its own METRICS_TOKEN bearer itself.
+            return None
         if not _is_api_path(request.path):
             return error_response(UNAUTHORIZED, "API tokens are accepted on JSON API routes only.")
         token = authenticate(secret)
